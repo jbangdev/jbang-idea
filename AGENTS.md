@@ -64,7 +64,9 @@ Enable at runtime: `Help → Diagnostic Tools → Debug Log Settings` → `#dev.
 
 ### PSI and the shebang
 
-- `///usr/bin/env jbang` is parsed as `PsiDocComment` (Javadoc), not `PsiComment`
+- The `///usr/bin/env …` header (older `///usr/bin/env jbang "$0" "$@" ; exit $?` or exec-based
+  `///usr/bin/env true; exec jbang "$0" "$@"`) is parsed as `PsiDocComment` (Javadoc), not `PsiComment`.
+  Use `JBangPlugin.isShebang()` to recognize it, never a prefix check on one form
 - Always handle both `PsiComment` and `PsiDocComment` when walking jbang files
 - The shebang causes Java parse errors in test fixtures — use `safeHighlight()` pattern or avoid shebang in highlighting tests
 
