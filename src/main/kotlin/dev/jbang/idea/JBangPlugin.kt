@@ -44,9 +44,6 @@ object JBangPlugin {
     /** File names that are always jbang roots. */
     val BUILD_FILE_NAMES = setOf("build.jbang", "build.java", "build.kt", "build.groovy")
 
-    /** Shebang line that marks a jbang script. */
-    const val SHEBANG = "///usr/bin/env jbang"
-
     /**
      * Returns true if [text] starts with a jbang script header. Besides the older
      * `///usr/bin/env jbang "$0" "$@" ; exit $?` this accepts the exec-based
