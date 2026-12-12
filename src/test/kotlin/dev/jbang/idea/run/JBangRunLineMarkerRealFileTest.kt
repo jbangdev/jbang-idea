@@ -119,6 +119,51 @@ class tako implements Callable<Integer> {
         )
     }
 
+    // https://github.com/jbangdev/jbang/issues/2351
+    @Test
+    fun testGutterOnKotlinExecShebang() {
+        myFixture.configureByText("ExecMain.kt", """
+            ///usr/bin/env true; exec jbang "${'$'}0" "${'$'}@"
+
+            public fun main() {
+                println("Hello World")
+            }
+        """.trimIndent())
+
+        val highlights = myFixture.doHighlighting()
+        assertTrue(
+            "exec header should expose the JBang gutter icon",
+            myFixture.findAllGutters().any { it.tooltipText?.contains("JBang") == true },
+        )
+        assertFalse(
+            "exec header must not be flagged as a JBang directive",
+            highlights.any { it.description?.contains("JBang directive") == true },
+        )
+    }
+
+    @Test
+    fun testGutterOnJavaExecShebang() {
+        myFixture.configureByText("ExecHello.java", """
+            ///usr/bin/env true; exec jbang "${'$'}0" "${'$'}@"
+
+            class ExecHello {
+                public static void main(String[] args) {
+                    System.out.println("hello");
+                }
+            }
+        """.trimIndent())
+
+        val highlights = myFixture.doHighlighting()
+        assertTrue(
+            "exec header should expose the JBang gutter icon",
+            myFixture.findAllGutters().any { it.tooltipText?.contains("JBang") == true },
+        )
+        assertFalse(
+            "exec header must not be flagged as a JBang directive",
+            highlights.any { it.description?.contains("JBang directive") == true },
+        )
+    }
+
     @Test
     fun testRunMarkerOnKotlinDepsComment() {
         val psiFile = myFixture.configureByText("hello.kt", """

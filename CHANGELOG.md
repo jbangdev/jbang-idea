@@ -5,6 +5,10 @@
 ## [Unreleased]
 
 ### Added
+- Scripts using the exec-based header `///usr/bin/env true; exec jbang "$0" "$@"` (and the
+  self-bootstrapping variant) are recognized as JBang scripts and get the run gutter icon, like
+  the older `///usr/bin/env jbang "$0" "$@" ; exit $?`
+  ([jbangdev/jbang#2351](https://github.com/jbangdev/jbang/issues/2351)).
 - Project-level JBang properties (Settings → Tools → JBang → Properties). Defined
   `name=value` pairs are passed to jbang as `-Dname=value` for editor resolution and
   Run/Debug, so directive placeholders like `${name}` / `${name:default}` can be pinned
