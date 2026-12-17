@@ -11,6 +11,7 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import dev.jbang.idea.cli.JBangCli
+import dev.jbang.idea.cli.isInContainer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -64,7 +65,7 @@ class JBangSyncAction : DumbAwareAction() {
             val path = selectedPath ?: service.activeRootPath ?: return
             val file = LocalFileSystem.getInstance().refreshAndFindFileByPath(path) ?: return
             save(file)
-            if (JBangCli.resolveJBangPath() == null) {
+            if (JBangCli.resolveJBangPath() == null && !isInContainer(path)) {
                 notifyJBangNotFound(project)
                 return
             }

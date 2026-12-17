@@ -24,6 +24,10 @@ import com.intellij.util.execution.ParametersListUtil
 import com.intellij.util.ui.FormBuilder
 import dev.jbang.idea.JBangPlugin
 import dev.jbang.idea.cli.JBangCli
+import dev.jbang.idea.cli.isInContainer
+import dev.jbang.idea.cli.jbangLauncher
+import dev.jbang.idea.cli.toShellExecutable
+import dev.jbang.idea.cli.toShellPath
 import dev.jbang.idea.settings.JBangProjectSettings
 import dev.jbang.idea.settings.JBangSettings
 import java.io.File
@@ -124,7 +128,7 @@ class JBangRunConfiguration(
         if (directory.isNotEmpty() && '$' !in directory && !File(directory).isDirectory) {
             throw RuntimeConfigurationError("Working directory does not exist: $directory")
         }
-        if (JBangCli.resolveJBangPath() == null) {
+        if (JBangCli.resolveJBangPath() == null && !isInContainer(script)) {
             throw RuntimeConfigurationError("JBang is not installed or configured in Settings > Tools > JBang")
         }
     }
@@ -209,7 +213,7 @@ class JBangRunState(private val config: JBangRunConfiguration, environment: Exec
             args += resolved.jbangOptions
             args += resolved.scriptPath
             args += resolved.scriptArgs
-            return PtyCommandLine(args)
+            return PtyCommandLine(jbangLauncher(args.first(), resolved.workingDirectory) + args.drop(1))
                 .withParentEnvironmentType(if (resolved.passParentEnvs) {
                     GeneralCommandLine.ParentEnvironmentType.CONSOLE
                 } else {
@@ -220,9 +224,9 @@ class JBangRunState(private val config: JBangRunConfiguration, environment: Exec
         }
 
         fun buildShellCommand(config: JBangRunConfiguration): String {
-            val resolved = resolve(config)
+            val (executable, resolved) = resolveForShell(config)
             val command = JBangCli.withPreview(
-                listOf(quote(JBangCli.findJBangCmd()), "run"),
+                listOf(quote(executable), "run"),
                 JBangSettings.instance.previewFeatures,
             ).toMutableList()
             command += JBangProjectSettings.getInstance(config.project).asDFlags().map(::quote)
@@ -244,6 +248,18 @@ class JBangRunState(private val config: JBangRunConfiguration, environment: Exec
             .map(String::trim)
             .filter { it.isNotEmpty() && '=' in it }
             .associateTo(LinkedHashMap()) { it.substringBefore('=').trim() to it.substringAfter('=') }
+
+        /** The jbang executable and the parameters to type into a terminal of the project's environment. */
+        internal fun resolveForShell(config: JBangRunConfiguration): Pair<String, ResolvedJBangParameters> {
+            val resolved = resolve(config)
+            return toShellExecutable(JBangCli.findJBangCmd(), resolved.workingDirectory) to resolved.copy(
+                scriptPath = toShellPath(resolved.scriptPath),
+                jbangOptions = resolved.jbangOptions.map(::toShellPath),
+                scriptArgs = resolved.scriptArgs.map(::toShellPath),
+                environment = resolved.environment.mapValues { toShellPath(it.value) },
+                workingDirectory = toShellPath(resolved.workingDirectory),
+            )
+        }
 
         internal fun resolve(config: JBangRunConfiguration): ResolvedJBangParameters {
             val configurator = ProgramParametersConfigurator()

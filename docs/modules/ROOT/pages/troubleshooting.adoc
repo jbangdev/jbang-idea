@@ -27,6 +27,12 @@ Open the JBang status widget in the status bar. A failed status lists every JBan
 
 On Windows, scripts stored under `\\wsl.localhost\<distro>\...` are executed inside the matching WSL distribution. Ensure JBang is installed in that distribution.
 
+== Dev Containers
+
+When a project is opened natively in a Dev Container, the plugin syncs, runs and debugs scripts with the JBang installed in that container, not the one on your machine. Ensure `jbang` is on the `PATH` of a login shell in the container: `sh -lc 'jbang version'` must work. SDKMAN and the JBang installer (`~/.jbang/bin`) are supported.
+
+The JDK of the project is not changed by a sync in a Dev Container.
+
 == Kotlin K2
 
 Kotlin-compiled dependencies resolve for a standalone JBang script through a transient module support library named after the active script. If a Kotlin import does not resolve, confirm sync succeeded and that the script is the active root, then re-sync.
