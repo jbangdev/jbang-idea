@@ -225,15 +225,36 @@ object JBangCli {
             }.orEmpty()
             val output = exec(*buildInfoToolsCommand(effectivePath, properties).toTypedArray(),
                 env = mapOf("JBANG_DOWNLOAD_SOURCES" to "true"),
-                workDirectory = if (wsl != null) null else File(scriptPath).absoluteFile.parentFile,
+                target = if (wsl != null) null else scriptPath,
                 wslDistributionId = wsl?.distributionId,
                 project = project)
-            gson.fromJson(output.trimToJson(), ScriptInfo::class.java)
+            parseScriptInfo(output, scriptPath)
         } catch (e: Exception) {
             val error = e.message ?: "jbang info tools failed"
             log.warn("jbang info tools failed for $scriptPath: $error")
             ScriptInfo(originalResource = scriptPath, commandErrors = listOf(error))
         }
+    }
+
+    internal fun parseScriptInfo(output: String, scriptPath: String): ScriptInfo =
+        gson.fromJson(output.trimToJson(), ScriptInfo::class.java).let {
+            if (isInContainer(scriptPath)) it.withIdePaths(scriptPath) else it
+        }
+
+    /** jbang prints the container's own paths; the IDE reaches these files through routed paths. */
+    private fun ScriptInfo.withIdePaths(scriptPath: String): ScriptInfo {
+        fun ide(path: String) = toIdePath(path, scriptPath)
+        return copy(
+            originalResource = ide(originalResource),
+            backingResource = ide(backingResource),
+            applicationJar = applicationJar?.let(::ide),
+            resolvedDependencies = resolvedDependencies.map(::ide),
+            // JDKs are registered by version ("JBang 26") for all projects, so a container's JDK
+            // would be mixed up with the host's. IntelliJ configures the container's JDK itself.
+            availableJdkPath = null,
+            sources = sources.map { it.copy(originalResource = ide(it.originalResource), backingResource = ide(it.backingResource)) },
+            files = files.map { it.copy(backingResource = ide(it.backingResource)) },
+        )
     }
 
     /**
@@ -315,7 +336,9 @@ object JBangCli {
     ) {
         val wsl = if (SystemInfo.isWindows) WslPath.parseWindowsUncPath(filePath) else null
         val effectivePath = wsl?.linuxPath ?: filePath
-        exec(*buildInitCommand(effectivePath, templateName, properties).toTypedArray(), wslDistributionId = wsl?.distributionId)
+        exec(*buildInitCommand(effectivePath, templateName, properties).toTypedArray(),
+            target = filePath.takeIf(::isInContainer),
+            wslDistributionId = wsl?.distributionId)
     }
 
     internal fun buildInitCommand(
@@ -337,24 +360,12 @@ object JBangCli {
     private fun exec(
         vararg command: String,
         env: Map<String, String> = emptyMap(),
-        workDirectory: File? = null,
+        target: String? = null,
         wslDistributionId: String? = null,
         project: com.intellij.openapi.project.Project? = null,
     ): String {
         val isWsl = wslDistributionId != null
-        val previewCommand = withPreview(command.toList(), JBangSettings.instance.previewFeatures)
-        val exeCommand = if (isWsl) previewCommand.toTypedArray()
-            else arrayOf(findJBangCmd(), *previewCommand.drop(1).toTypedArray())
-        var cmd = GeneralCommandLine(*exeCommand)
-            .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
-            .withEnvironment("NO_COLOR", "true")
-            .withEnvironment(env)
-        // If JAVA_HOME isn't set (e.g. IDEA launched from desktop shortcut),
-        // inject one from IntelliJ's known JDKs so jbang can bootstrap itself.
-        if (cmd.environment["JAVA_HOME"] == null && System.getenv("JAVA_HOME") == null) {
-            findIdeaJavaHome(project)?.let { cmd.withEnvironment("JAVA_HOME", it) }
-        }
-        if (workDirectory != null) cmd = cmd.withWorkDirectory(workDirectory)
+        var cmd = buildProcess(command.toList(), env, target, isWsl, project)
 
         if (isWsl && SystemInfo.isWindows) {
             try {
@@ -377,5 +388,34 @@ object JBangCli {
             error(message)
         }
         return result.stdout
+    }
+
+    /** The process for a `jbang ...` [command] working on the [target] file, started in the directory of that file. */
+    internal fun buildProcess(
+        command: List<String>,
+        env: Map<String, String> = emptyMap(),
+        target: String? = null,
+        isWsl: Boolean = false,
+        project: com.intellij.openapi.project.Project? = null,
+    ): GeneralCommandLine {
+        val previewCommand = withPreview(command, JBangSettings.instance.previewFeatures)
+        val inContainer = target != null && isInContainer(target)
+        val exeCommand = when {
+            isWsl -> previewCommand
+            inContainer -> jbangLauncher(findJBangCmd(), target) + previewCommand.drop(1).map(::toShellPath)
+            else -> listOf(findJBangCmd()) + previewCommand.drop(1)
+        }
+        val cmd = GeneralCommandLine(exeCommand)
+            .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
+            .withEnvironment("NO_COLOR", "true")
+            .withEnvironment(env)
+        // If JAVA_HOME isn't set (e.g. IDEA launched from desktop shortcut),
+        // inject one from IntelliJ's known JDKs so jbang can bootstrap itself.
+        // Not in a container, where the JDKs of the host don't exist.
+        if (!inContainer && cmd.environment["JAVA_HOME"] == null && System.getenv("JAVA_HOME") == null) {
+            findIdeaJavaHome(project)?.let { cmd.withEnvironment("JAVA_HOME", it) }
+        }
+        if (target != null) cmd.withWorkDirectory(File(target).absoluteFile.parentFile)
+        return cmd
     }
 }

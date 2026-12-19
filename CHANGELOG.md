@@ -15,6 +15,10 @@
   Run/Debug launches.
 
 ### Fixed
+- JBang now works in projects opened natively in a Dev Container. Sync, Run and Debug started the
+  host's `jbang` and used IntelliJ's internal `/$devcontainer.ij/...` paths, neither of which exists
+  in the container: dependencies were not resolved and *Run in terminal* failed. They now use the
+  container's `jbang` and paths ([#193](https://github.com/jbangdev/jbang-idea/issues/193)).
 - The EAP channel now offers EAP builds. They were versioned after the last stable release
   (`0.102.0-eap.N`), which sorts below `0.102.0`, so EAP subscribers were always offered the
   stable release instead. `main` now moves to the next development version after each release
