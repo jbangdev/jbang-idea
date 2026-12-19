@@ -1,6 +1,8 @@
 package dev.jbang.idea.run
 
+import com.intellij.application.options.PathMacrosImpl
 import com.intellij.execution.RunManager
+import com.intellij.execution.configurations.RuntimeConfigurationError
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
 import dev.jbang.idea.FakeDevContainer
@@ -77,6 +79,39 @@ class JBangDevContainerTest : LightJavaCodeInsightFixtureTestCase() {
             assertEquals("/bin/sh", it.exePath)
             assertEquals("${FakeDevContainer.ROOT}/IdeaProjects/aoc-2026", it.workDirectory.path)
             assertTrue(it.parametersList.list.containsAll(listOf("jbang", "run")))
+        }
+    }
+
+    @Test
+    fun testProcessRunAndDebugPassContainerPaths() {
+        val config = containerConfig().apply {
+            scriptArgs = "${FakeDevContainer.ROOT}/IdeaProjects/aoc-2026/input.txt"
+            envs = linkedMapOf("INPUT_DIR" to "${FakeDevContainer.ROOT}/IdeaProjects/inputs")
+        }
+        listOf(
+            JBangRunState.buildCommandLine(config),
+            JBangDebugRunState.buildDebugCommandLine(config, 4004),
+        ).forEach {
+            assertEquals(
+                listOf("/IdeaProjects/aoc-2026/java/day01.java", "/IdeaProjects/aoc-2026/input.txt"),
+                it.parametersList.list.takeLast(2),
+            )
+            assertEquals("/IdeaProjects/inputs", it.environment["INPUT_DIR"])
+        }
+    }
+
+    @Test
+    fun testValidationAcceptsJBangInstalledOnlyInContainer() {
+        val macros = PathMacrosImpl.getInstanceEx()
+        macros.setMacro("AOC_DIR", "${FakeDevContainer.ROOT}/IdeaProjects/aoc-2026")
+        try {
+            val config = containerConfig().apply { scriptPath = "\$AOC_DIR\$/java/day01.java" }
+            config.checkJBangAvailable(hostJBang = null)
+
+            config.scriptPath = "\$PROJECT_DIR\$/day01.java"
+            assertThrows(RuntimeConfigurationError::class.java) { config.checkJBangAvailable(hostJBang = null) }
+        } finally {
+            macros.setMacro("AOC_DIR", null)
         }
     }
 }

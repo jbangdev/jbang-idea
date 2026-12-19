@@ -128,7 +128,13 @@ class JBangRunConfiguration(
         if (directory.isNotEmpty() && '$' !in directory && !File(directory).isDirectory) {
             throw RuntimeConfigurationError("Working directory does not exist: $directory")
         }
-        if (JBangCli.resolveJBangPath() == null && !isInContainer(script)) {
+        checkJBangAvailable(JBangCli.resolveJBangPath())
+    }
+
+    /** A script of a Dev Container runs with the container's jbang, so [hostJBang] isn't needed for it. */
+    internal fun checkJBangAvailable(hostJBang: String?) {
+        val script = ProgramParametersConfigurator().expandPathAndMacros(scriptPath.trim(), null, project).orEmpty()
+        if (hostJBang == null && !isInContainer(script)) {
             throw RuntimeConfigurationError("JBang is not installed or configured in Settings > Tools > JBang")
         }
     }
@@ -252,13 +258,8 @@ class JBangRunState(private val config: JBangRunConfiguration, environment: Exec
         /** The jbang executable and the parameters to type into a terminal of the project's environment. */
         internal fun resolveForShell(config: JBangRunConfiguration): Pair<String, ResolvedJBangParameters> {
             val resolved = resolve(config)
-            return toShellExecutable(JBangCli.findJBangCmd(), resolved.workingDirectory) to resolved.copy(
-                scriptPath = toShellPath(resolved.scriptPath),
-                jbangOptions = resolved.jbangOptions.map(::toShellPath),
-                scriptArgs = resolved.scriptArgs.map(::toShellPath),
-                environment = resolved.environment.mapValues { toShellPath(it.value) },
-                workingDirectory = toShellPath(resolved.workingDirectory),
-            )
+            return toShellExecutable(JBangCli.findJBangCmd(), resolved.workingDirectory) to
+                resolved.copy(workingDirectory = toShellPath(resolved.workingDirectory))
         }
 
         internal fun resolve(config: JBangRunConfiguration): ResolvedJBangParameters {
@@ -267,11 +268,13 @@ class JBangRunState(private val config: JBangRunConfiguration, environment: Exec
             configurator.configureConfiguration(common, config)
             val expandedOptions = configurator.expandPathAndMacros(config.jbangOptions, null, config.project).orEmpty()
             val expandedScript = configurator.expandPathAndMacros(config.scriptPath, null, config.project).orEmpty()
+            // jbang reads these inside the container; the working directory stays routed so that
+            // IntelliJ starts the process in the container.
             return ResolvedJBangParameters(
-                scriptPath = expandedScript,
-                jbangOptions = ParametersListUtil.parse(expandedOptions),
-                scriptArgs = common.programParametersList.list,
-                environment = common.env,
+                scriptPath = toShellPath(expandedScript),
+                jbangOptions = ParametersListUtil.parse(expandedOptions).map(::toShellPath),
+                scriptArgs = common.programParametersList.list.map(::toShellPath),
+                environment = common.env.mapValues { toShellPath(it.value) },
                 passParentEnvs = common.isPassParentEnvs,
                 workingDirectory = common.workingDirectory ?: config.project.basePath.orEmpty(),
             )

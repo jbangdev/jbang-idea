@@ -1,5 +1,6 @@
 package dev.jbang.idea.cli
 
+import com.intellij.execution.wsl.WslPath
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.path.EelPathException
@@ -18,9 +19,13 @@ import kotlin.io.path.invariantSeparatorsPathString
  * and what jbang prints.
  */
 
-/** The container [path] belongs to, or null for a file of the host. */
+/**
+ * The container [path] belongs to, or null for a file of the host. WSL paths are routed too, but
+ * the plugin supported WSL before Dev Containers and runs jbang there its own way (see [JBangCli]).
+ */
 private fun containerOf(path: String): EelDescriptor? = try {
-    Path.of(path).takeIf { it.isAbsolute }?.getEelDescriptor()?.takeIf { it != LocalEelDescriptor }
+    if (WslPath.parseWindowsUncPath(path) != null) null
+    else Path.of(path).takeIf { it.isAbsolute }?.getEelDescriptor()?.takeIf { it != LocalEelDescriptor }
 } catch (_: InvalidPathException) {
     null
 }
