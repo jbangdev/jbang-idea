@@ -33,6 +33,8 @@ When a project is opened natively in a Dev Container, the plugin syncs, runs and
 
 The JDK of the project is not changed by a sync in a Dev Container.
 
+Debug attaches IntelliJ to `localhost:4004`. Forward port 4004 from the container, for example with `"forwardPorts": [4004]` in `devcontainer.json`, or the debugger cannot attach.
+
 == Kotlin K2
 
 Kotlin-compiled dependencies resolve for a standalone JBang script through a transient module support library named after the active script. If a Kotlin import does not resolve, confirm sync succeeded and that the script is the active root, then re-sync.

@@ -33,9 +33,16 @@ private fun containerOf(path: String): EelDescriptor? = try {
 /** Whether [path] is a file of a container rather than of the host. */
 internal fun isInContainer(path: String): Boolean = containerOf(path) != null
 
-/** [value] as seen inside its container. Anything but a routed path is returned unchanged. */
-internal fun toShellPath(value: String): String =
-    if (isInContainer(value)) Path.of(value).asEelPath().toString() else value
+/**
+ * [value] as seen inside its container, also when it is the value of a `key=value` argument such as
+ * `--java-home=<path>` or `-Dconfig=<path>`. Anything but a routed path is returned unchanged.
+ */
+internal fun toShellPath(value: String): String {
+    if (isInContainer(value)) return Path.of(value).asEelPath().toString()
+    val key = value.substringBefore('=', missingDelimiterValue = "")
+    val path = value.substringAfter('=')
+    return if (key.isNotEmpty() && isInContainer(path)) "$key=${Path.of(path).asEelPath()}" else value
+}
 
 /** The opposite of [toShellPath]: the routed path of [path], an absolute path in the container of [reference]. */
 internal fun toIdePath(path: String, reference: String): String {

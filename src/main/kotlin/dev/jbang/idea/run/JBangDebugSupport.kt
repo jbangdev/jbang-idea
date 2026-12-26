@@ -36,8 +36,7 @@ class JBangDebugRunState(
 ) : CommandLineState(environment) {
 
     override fun startProcess(): ProcessHandler {
-        val cmd = buildDebugCommandLine(config, DEFAULT_DEBUG_PORT)
-            .withWorkDirectory(config.project.basePath)
+        val cmd = commandLine()
 
         val handler = KillableColoredProcessHandler(cmd)
         ProcessTerminatedListener.attach(handler)
@@ -86,6 +85,9 @@ class JBangDebugRunState(
             log.warn("Failed to auto-attach debugger: ${e.message}")
         }
     }
+
+    /** The command line [startProcess] runs. */
+    internal fun commandLine(): GeneralCommandLine = buildDebugCommandLine(config, DEFAULT_DEBUG_PORT)
 
     companion object {
         const val DEFAULT_DEBUG_PORT = 4004

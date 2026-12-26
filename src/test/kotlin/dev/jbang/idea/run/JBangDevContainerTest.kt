@@ -101,6 +101,24 @@ class JBangDevContainerTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun testPathsAfterEqualsSignUseContainerPaths() {
+        val config = containerConfig().apply {
+            jbangOptions = "--java-home=${FakeDevContainer.ROOT}/opt/jdk"
+            scriptArgs = "-Dconfig=${FakeDevContainer.ROOT}/IdeaProjects/app.properties --name=x=y"
+        }
+        listOf(
+            JBangRunState.buildCommandLine(config).parametersList.list,
+            JBangDebugRunState.buildDebugCommandLine(config, 4004).parametersList.list,
+        ).forEach {
+            assertTrue(it.toString(), "--java-home=/opt/jdk" in it)
+            assertEquals(listOf("-Dconfig=/IdeaProjects/app.properties", "--name=x=y"), it.takeLast(2))
+        }
+        assertTrue(
+            JBangRunState.buildShellCommand(config).contains("--java-home=/opt/jdk"),
+        )
+    }
+
+    @Test
     fun testValidationAcceptsJBangInstalledOnlyInContainer() {
         val macros = PathMacrosImpl.getInstanceEx()
         macros.setMacro("AOC_DIR", "${FakeDevContainer.ROOT}/IdeaProjects/aoc-2026")
