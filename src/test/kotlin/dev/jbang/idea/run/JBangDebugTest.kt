@@ -125,7 +125,7 @@ class JBangDebugTest : LightJavaCodeInsightFixtureTestCase() {
             .build()
         val state = config.getState(DefaultDebugExecutor.getDebugExecutorInstance(), environment) as JBangDebugRunState
 
-        assertEquals("/tmp/aoc/java", state.commandLine().workDirectory.path)
+        assertEquals(java.io.File("/tmp/aoc/java"), state.commandLine().workDirectory)
     }
 
     @Test
