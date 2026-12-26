@@ -28,7 +28,7 @@ open class JBangRunLineMarker : RunLineMarkerContributor() {
         val comment = commentForMarker(element)
         if (comment != null) {
             val text = comment.text
-            val isShebang = text.startsWith(JBangPlugin.SHEBANG)
+            val isShebang = JBangPlugin.isShebang(text)
             val isDirective = JBangScriptDetector.isRootDirectiveLine(text)
             if ((isShebang || isDirective) && isFirstJBangMarker(comment)) {
                 return jbangInfo(file.name, element)
@@ -101,7 +101,7 @@ open class JBangRunLineMarker : RunLineMarkerContributor() {
                 if (found) return
                 if (element is PsiComment || element is PsiDocCommentBase) {
                     val t = element.text
-                    if (t.startsWith(JBangPlugin.SHEBANG) || JBangScriptDetector.isRootDirectiveLine(t)) {
+                    if (JBangPlugin.isShebang(t) || JBangScriptDetector.isRootDirectiveLine(t)) {
                         found = true
                         return
                     }
@@ -120,7 +120,7 @@ open class JBangRunLineMarker : RunLineMarkerContributor() {
                 if (found != null) return
                 if (el is PsiComment || el is PsiDocCommentBase) {
                     val t = el.text
-                    if (t.startsWith(JBangPlugin.SHEBANG) || JBangScriptDetector.isRootDirectiveLine(t)) {
+                    if (JBangPlugin.isShebang(t) || JBangScriptDetector.isRootDirectiveLine(t)) {
                         found = el
                         return
                     }

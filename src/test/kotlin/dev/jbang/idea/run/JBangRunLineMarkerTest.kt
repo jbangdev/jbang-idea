@@ -24,6 +24,14 @@ class JBangRunLineMarkerTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun testExecShebangMarker() {
+        val file = myFixture.configureByText("ExecShebang.java",
+            "///usr/bin/env true; exec jbang \"${'$'}0\" \"${'$'}@\"\nclass ExecShebang {}")
+        val comment = PsiTreeUtil.findChildOfType(file, PsiDocComment::class.java)!!
+        assertNotNull("exec header should receive the shebang marker", JBangRunLineMarker().getInfo(comment.firstChild))
+    }
+
+    @Test
     fun testRunLineMarkerOnDepsComment() {
         val psiFile = myFixture.configureByText("WithDeps.java", """
             //DEPS com.google.guava:guava:33.0-jre

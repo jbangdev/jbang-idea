@@ -36,7 +36,7 @@ object JBangScriptDetector {
         var inBlockComment = false
         for (line in content.lineSequence()) {
             if (lineCount++ >= 200) break
-            if (line.startsWith(JBangPlugin.SHEBANG) || isDirectiveLine(line)) return true
+            if (JBangPlugin.isShebang(line) || isDirectiveLine(line)) return true
 
             val trimmed = line.trim()
             if (trimmed.isEmpty()) continue
@@ -69,7 +69,7 @@ object JBangScriptDetector {
      */
     fun isDirectiveLine(line: String): Boolean {
         if (!line.startsWith("//")) return false
-        if (line.startsWith(JBangPlugin.SHEBANG)) return true
+        if (JBangPlugin.isShebang(line)) return true
         val afterSlashes = line.substring(2)
         val directive = afterSlashes.takeWhile { it.isLetter() || it == '_' }
         return directive in JBangPlugin.ROOT_DIRECTIVES || directive == "SOURCES" || directive == "FILES"
