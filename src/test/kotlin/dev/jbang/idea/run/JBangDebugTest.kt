@@ -112,6 +112,23 @@ class JBangDebugTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun testDebugStartsInConfiguredWorkingDirectory() {
+        val runManager = RunManager.getInstance(project)
+        val settings = runManager.createConfiguration("test", JBangConfigurationFactory(JBangConfigurationType()))
+        val config = settings.configuration as JBangRunConfiguration
+        config.scriptPath = "/tmp/aoc/java/day01.java"
+        config.workingDirectory = "/tmp/aoc/java"
+        config.runInTerminal = false
+
+        val environment = com.intellij.execution.runners.ExecutionEnvironmentBuilder
+            .create(project, DefaultDebugExecutor.getDebugExecutorInstance(), config)
+            .build()
+        val state = config.getState(DefaultDebugExecutor.getDebugExecutorInstance(), environment) as JBangDebugRunState
+
+        assertEquals(java.io.File("/tmp/aoc/java"), state.commandLine().workDirectory)
+    }
+
+    @Test
     fun testDebugStateIsReturnedForDebugExecutor() {
         val runManager = RunManager.getInstance(project)
         val settings = runManager.createConfiguration("test", JBangConfigurationFactory(JBangConfigurationType()))

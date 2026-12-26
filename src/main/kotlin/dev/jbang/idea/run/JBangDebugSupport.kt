@@ -18,6 +18,7 @@ import com.intellij.execution.runners.ProgramRunner
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.util.Key
 import dev.jbang.idea.cli.JBangCli
+import dev.jbang.idea.cli.jbangLauncher
 import dev.jbang.idea.debug
 import dev.jbang.idea.jbangLog
 import dev.jbang.idea.settings.JBangProjectSettings
@@ -35,8 +36,7 @@ class JBangDebugRunState(
 ) : CommandLineState(environment) {
 
     override fun startProcess(): ProcessHandler {
-        val cmd = buildDebugCommandLine(config, DEFAULT_DEBUG_PORT)
-            .withWorkDirectory(config.project.basePath)
+        val cmd = commandLine()
 
         val handler = KillableColoredProcessHandler(cmd)
         ProcessTerminatedListener.attach(handler)
@@ -86,6 +86,9 @@ class JBangDebugRunState(
         }
     }
 
+    /** The command line [startProcess] runs. */
+    internal fun commandLine(): GeneralCommandLine = buildDebugCommandLine(config, DEFAULT_DEBUG_PORT)
+
     companion object {
         const val DEFAULT_DEBUG_PORT = 4004
 
@@ -99,7 +102,7 @@ class JBangDebugRunState(
             args += resolved.jbangOptions
             args += resolved.scriptPath
             args += resolved.scriptArgs
-            return PtyCommandLine(args)
+            return PtyCommandLine(jbangLauncher(args.first(), resolved.workingDirectory) + args.drop(1))
                 .withParentEnvironmentType(if (resolved.passParentEnvs) {
                     GeneralCommandLine.ParentEnvironmentType.CONSOLE
                 } else {
@@ -110,9 +113,9 @@ class JBangDebugRunState(
         }
 
         fun buildDebugShellCommand(config: JBangRunConfiguration, port: Int): String {
-            val resolved = JBangRunState.resolve(config)
+            val (executable, resolved) = JBangRunState.resolveForShell(config)
             val parts = JBangCli.withPreview(
-                listOf(JBangRunState.quote(JBangCli.findJBangCmd()), "run", "--debug=$port"),
+                listOf(JBangRunState.quote(executable), "run", "--debug=$port"),
                 JBangSettings.instance.previewFeatures,
             ).toMutableList()
             parts += JBangProjectSettings.getInstance(config.project).asDFlags().map(JBangRunState::quote)
